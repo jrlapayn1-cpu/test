@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family — 20 questions</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    background: #f4f1ea;
+    color: #2b2b2b;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.08);
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 560px;
+  }
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+    font-size: 14px;
+    color: #6b6b6b;
+  }
+  .top strong { color: #2b2b2b; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sentence {
+    font-size: 20px;
+    line-height: 1.5;
+    margin: 16px 0 18px;
+    font-weight: 600;
+  }
+  .blank {
+    display: inline-block;
+    min-width: 96px;
+    border-bottom: 2.5px solid #3b5b7a;
+    text-align: center;
+    font-weight: 700;
+  }
+  .options { display: grid; gap: 10px; }
+  button.option {
+    font: inherit;
+    text-align: left;
+    padding: 13px 16px;
+    border: 2px solid #e3ddd4;
+    border-radius: 10px;
+    background: #faf8f4;
+    cursor: pointer;
+    transition: border-color .12s, background .12s, transform .08s;
+  }
+  button.option:hover:not(:disabled) { border-color: #b9a78a; background: #f3efe6; }
+  button.option:active:not(:disabled) { transform: scale(.99); }
+  button.option.correct { border-color: #2e7d32; background: #e8f5e9; }
+  button.option.wrong   { border-color: #c62828; background: #fdecea; }
+  button.option:disabled { cursor: default; }
+  .feedback { margin-top: 14px; min-height: 22px; font-size: 15px; }
+  .feedback.show { color: #2e7d32; font-weight: 600; }
+  .feedback.hide { color: #c62828; font-weight: 600; }
+  .actions { margin-top: 16px; display: flex; justify-content: flex-end; }
+  button.next {
+    font: inherit;
+    padding: 12px 22px;
+    border: none;
+    border-radius: 10px;
+    background: #3b5b7a;
+    color: #fff;
+    cursor: pointer;
+    display: none;
+  }
+  button.next:hover { background: #2f4a63; }
+  .result { display: none; text-align: center; }
+  .result h2 { font-size: 24px; margin: 0 0 8px; }
+  .result .score { font-size: 44px; font-weight: 700; margin: 10px 0; }
+  .result .score.ok { color: #2e7d32; }
+  .result .score.bad { color: #c62828; }
+  .result p { color: #555; margin: 4px 0; }
+  .mistakes {
+    margin-top: 18px;
+    text-align: left;
+    border-top: 1px solid #ece6dc;
+    padding-top: 14px;
+    max-height: 280px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .mistakes div { margin-bottom: 10px; }
+  .mistakes .q { font-weight: 700; }
+  .mistakes .ok { color: #2e7d32; }
+  .mistakes .no { color: #c62828; font-weight: 600; }
+  button.restart {
+    font: inherit;
+    margin-top: 18px;
+    padding: 12px 26px;
+    border: none;
+    border-radius: 10px;
+    background: #3b5b7a;
+    color: #fff;
+    cursor: pointer;
+  }
+  button.restart:hover { background: #2f4a63; }
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="quiz-view" id="quizView">
+      <div class="top"><span>Question <strong id="qNum">1</strong> / 20</span><span id="progress">0 correct</span></div>
+      <h1>Choose the right word</h1>
+      <div class="sentence" id="sentence"><span class="blank">…</span></div>
+      <div class="options" id="options"></div>
+      <div class="feedback" id="feedback"></div>
+      <div class="actions"><button class="next" id="nextBtn">Next →</button></div>
+    </div>
+    <div class="result" id="resultView">
+      <h2>Test finished</h2>
+      <div class="score" id="score">0 / 20</div>
+      <p id="resultText"></p>
+      <div class="mistakes" id="mistakes"></div>
+      <button class="restart" id="restartBtn">Try again</button>
+    </div>
+  </main>
+
+<script>
+(() => {
+  // 20 предложений: текст с {blank} + 4 варианта, первый — правильный (перемешается)
+  const QUESTIONS = [
+    { s: "My {blank} is my mother's mother.", opts: ["grandmother", "sister", "aunt", "niece"] },
+    { s: "Tom is my father's brother. He is my {blank}.", opts: ["uncle", "cousin", "son", "grandfather"] },
+    { s: "Anna is my parents' daughter. She is my {blank}.", opts: ["sister", "mother", "aunt", "wife"] },
+    { s: "My son and my daughter are my {blank}.", opts: ["children", "parents", "cousins", "grandparents"] },
+    { s: "Mike is my mother's son. He is my {blank}.", opts: ["brother", "father", "husband", "nephew"] },
+    { s: "My father's father is my {blank}.", opts: ["grandfather", "uncle", "brother", "son"] },
+    { s: "Kate is my brother's daughter. She is my {blank}.", opts: ["niece", "sister", "cousin", "aunt"] },
+    { s: "David is my sister's son. He is my {blank}.", opts: ["nephew", "brother", "grandson", "uncle"] },
+    { s: "My aunt's children are my {blank}.", opts: ["cousins", "brothers", "sons", "parents"] },
+    { s: "My mother and my father are my {blank}.", opts: ["parents", "children", "grandparents", "siblings"] },
+    { s: "Lisa is married to me. She is my {blank}.", opts: ["wife", "sister", "daughter", "niece"] },
+    { s: "I am married to Lisa. I am her {blank}.", opts: ["husband", "brother", "son", "uncle"] },
+    { s: "My daughter's brother is my {blank}.", opts: ["son", "father", "cousin", "grandfather"] },
+    { s: "My parents' parents are my {blank}.", opts: ["grandparents", "uncles", "cousins", "siblings"] },
+    { s: "My brother's wife is my {blank}.", opts: ["sister-in-law", "mother", "aunt", "niece"] },
+    { s: "My sister's husband is my {blank}.", opts: ["brother-in-law", "uncle", "father", "cousin"] },
+    { s: "My son's daughter is my {blank}.", opts: ["granddaughter", "niece", "sister", "aunt"] },
+    { s: "My daughter's son is my {blank}.", opts: ["grandson", "nephew", "brother", "uncle"] },
+    { s: "My husband's mother is my {blank}.", opts: ["mother-in-law", "sister", "aunt", "grandmother"] },
+    { s: "We are three: my father, my mother and me. I am their {blank}.", opts: ["child", "children", "parent", "cousin"] }
+  ];
+
+  const quizView = document.getElementById("quizView");
+  const resultView = document.getElementById("resultView");
+  const sentenceEl = document.getElementById("sentence");
+  const optionsEl = document.getElementById("options");
+  const feedbackEl = document.getElementById("feedback");
+  const qNumEl = document.getElementById("qNum");
+  const progressEl = document.getElementById("progress");
+  const nextBtn = document.getElementById("nextBtn");
+  const scoreEl = document.getElementById("score");
+  const resultTextEl = document.getElementById("resultText");
+  const mistakesEl = document.getElementById("mistakes");
+
+  let order = [];
+  let index = 0;
+  let correctCount = 0;
+  let answered = false;
+  let mistakes = [];
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function renderQuestion() {
+    answered = false;
+    const q = order[index];
+    qNumEl.textContent = index + 1;
+    progressEl.textContent = correctCount + " correct";
+    feedbackEl.className = "feedback";
+    feedbackEl.textContent = "";
+    nextBtn.style.display = "none";
+    optionsEl.innerHTML = "";
+
+    sentenceEl.innerHTML = q.s.replace("{blank}", '<span class="blank">?</span>');
+
+    const opts = shuffle([...q.opts]);
+    opts.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.className = "option";
+      btn.textContent = opt;
+      btn.addEventListener("click", () => answer(btn, opt === q.opts[0], q.opts[0]));
+      optionsEl.appendChild(btn);
+    });
+  }
+
+  function answer(btn, isCorrect, correctText) {
+    if (answered) return;
+    answered = true;
+    [...optionsEl.children].forEach((b) => (b.disabled = true));
+
+    if (isCorrect) {
+      btn.classList.add("correct");
+      correctCount++;
+      feedbackEl.textContent = "Correct!";
+      feedbackEl.className = "feedback show";
+    } else {
+      btn.classList.add("wrong");
+      [...optionsEl.children].forEach((b) => {
+        if (b.textContent === correctText) b.classList.add("correct");
+      });
+      feedbackEl.textContent = "Wrong. The correct answer: " + correctText;
+      feedbackEl.className = "feedback hide";
+      mistakes.push({ s: order[index].s, mine: btn.textContent, right: correctText });
+    }
+    progressEl.textContent = correctCount + " correct";
+    nextBtn.style.display = "inline-block";
+  }
+
+  function showResult() {
+    quizView.style.display = "none";
+    resultView.style.display = "block";
+    scoreEl.textContent = correctCount + " / " + QUESTIONS.length;
+    scoreEl.className = "score " + (correctCount >= 16 ? "ok" : "bad");
+    const pct = Math.round((correctCount / QUESTIONS.length) * 100);
+    resultTextEl.textContent =
+      pct >= 90 ? "Excellent! You know family words well." :
+      pct >= 70 ? "Good, a few mistakes to fix." :
+      "Worth reviewing the family vocabulary.";
+
+    if (mistakes.length === 0) {
+      mistakesEl.innerHTML = '<div class="ok">No mistakes — well done!</div>';
+    } else {
+      mistakesEl.innerHTML = mistakes.map((m) =>
+        '<div><div class="q">' + m.s.replace("{blank}", "«" + m.right + "»") + '</div>' +
+        '<div class="no">Your answer: ' + m.mine + '</div></div>'
+      ).join("");
+    }
+  }
+
+  nextBtn.addEventListener("click", () => {
+    index++;
+    if (index < order.length) renderQuestion();
+    else showResult();
+  });
+
+  document.getElementById("restartBtn").addEventListener("click", () => {
+    order = shuffle([...QUESTIONS]);
+    index = 0;
+    correctCount = 0;
+    mistakes = [];
+    quizView.style.display = "block";
+    resultView.style.display = "none";
+    renderQuestion();
+  });
+
+  order = shuffle([...QUESTIONS]);
+  renderQuestion();
+})();
+</script>
+</body>
+</html>
